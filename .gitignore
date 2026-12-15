@@ -1,0 +1,36 @@
+# Environment & secrets
+.env
+*.pem
+*.key
+credentials.json
+token.json
+
+# Uploaded CVs & local runtime files
+backend/uploaded_cvs/
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Node / React
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Docker & Database local volumes
+pgdata/
+
+# VS Code & OS files
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
