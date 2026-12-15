@@ -2,17 +2,17 @@
 
 ## Abstract
 
-The AI Job Finder is a full-stack application that helps a candidate discover job postings, compare them with a PDF CV, and prepare personalized application emails. The candidate can review and edit each draft before explicitly approving it for email delivery.
+The AI Job Finder helps a candidate discover job postings, compare them with a PDF CV, and prepare personalized application emails. Candidates can review and edit each draft before explicitly approving it for email delivery.
 
-The project combines a React interface, a FastAPI backend, PostgreSQL, DuckDuckGo search, an Ollama language model, and SMTP email delivery.
+The application has a React frontend, a FastAPI backend, a PostgreSQL database, DuckDuckGo job search, an Ollama language model, and SMTP email delivery.
 
 ## Project Objectives
 
 - Let candidates upload a PDF CV and create a profile.
 - Search for job postings using a job title and location.
-- Compare job descriptions with the candidate’s CV.
+- Compare available job details with the candidate’s CV.
 - Generate a match score, explanation, and tailored application email.
-- Let candidates review, edit, approve, or reject drafts.
+- Let candidates review, edit, approve, or reject email drafts.
 - Require explicit human approval before sending an application email.
 
 ## Technologies Used
@@ -21,13 +21,12 @@ The project combines a React interface, a FastAPI backend, PostgreSQL, DuckDuckG
 |---|---|
 | Frontend | React 18 |
 | Backend API | FastAPI, Uvicorn, Pydantic |
-| Database | PostgreSQL 16, SQLAlchemy |
+| Database | PostgreSQL, SQLAlchemy |
 | Job search | DuckDuckGo through `ddgs` |
 | AI orchestration | LangChain |
 | Language model | Ollama; defaults to `qwen2.5:3b` |
 | PDF processing | `pypdf` |
 | Email delivery | SMTP |
-| Container setup | Docker Compose |
 
 ## Project Structure
 
@@ -42,7 +41,6 @@ Ai-Job-Finder/
 │   │   ├── main.py
 │   │   ├── models.py
 │   │   └── schemas.py
-│   ├── Dockerfile
 │   ├── requirements.txt
 │   └── requirements_unpinned.txt
 ├── frontend/
@@ -50,10 +48,12 @@ Ai-Job-Finder/
 │   │   └── index.html
 │   ├── src/
 │   │   └── App.jsx
-│   ├── Dockerfile
 │   └── package.json
 ├── .env.example
-└── docker-compose.yml
+├── docker-compose.yml
+├── Requirement.txt
+├── AI_Job_Finder_Documentation.md
+└── README.md
 ```
 
 ## How the Project Works
@@ -61,40 +61,31 @@ Ai-Job-Finder/
 1. The candidate enters their name and email and uploads a PDF CV.
 2. The backend saves the PDF, extracts its text, and stores the candidate record in PostgreSQL.
 3. The candidate enters a job title, skills, and location.
-4. The backend searches DuckDuckGo for job postings and skips results without a usable URL.
-5. The AI pipeline compares the candidate’s CV text with each job title and available posting text.
-6. The AI pipeline produces a match score, match explanation, recruiter details, email subject, and email body.
+4. The backend searches DuckDuckGo and skips results without a usable URL.
+5. The AI pipeline compares the CV with each job title and the available posting text.
+6. The AI generates a match score, explanation, recruiter details, email subject, and email body.
 7. The backend stores each application draft with `PENDING_APPROVAL` status.
-8. The candidate reviews the posting, match information, and email draft in the React interface.
-9. The candidate may edit the recipient, subject, and body, then approve and send or reject the draft.
-10. For an approved draft, the backend sends an SMTP email with the candidate’s CV attached and records the result.
+8. The candidate reviews the posting, match information, and draft in the React interface.
+9. The candidate can edit the email, approve and send it, or reject the draft.
+10. An approved email is sent through SMTP with the candidate’s CV attached. The application records the send outcome.
 
 ## Main Modules
 
 ### `frontend/src/App.jsx`
 
-Implements the browser interface. It handles CV upload, search form submission, application history display, editing draft fields, confirmation before sending, and draft rejection.
+Implements the browser interface. It handles CV upload, job search, application history display, editing draft fields, approval confirmation, and draft rejection.
 
-The interface calls the backend at `http://localhost:8000/api`.
+The frontend calls the backend at `http://localhost:8000/api`.
 
 ### `backend/app/main.py`
 
-Defines the FastAPI application and API routes. Main responsibilities include:
-
-- Receiving CV uploads and extracting PDF text.
-- Searching jobs and creating application drafts.
-- Listing application records.
-- Updating pending drafts.
-- Enforcing explicit approval before sending.
-- Rejecting drafts and updating their status.
-
-The API documentation is available at `/docs` when the backend is running.
+Defines the FastAPI application and its API routes. It receives CV uploads, starts job searches, creates and lists drafts, handles draft edits, requires explicit approval before sending, and handles rejections.
 
 ### `backend/app/ai_pipeline.py`
 
-Searches for job postings and uses LangChain with Ollama to analyze job/CV fit and draft application emails. The default model name is `qwen2.5:3b`.
+Searches for job postings and uses LangChain with Ollama to analyze candidate/job fit and draft application emails. The default model name is `qwen2.5:3b`.
 
-The model prompt instructs the AI to ground candidate experience in the supplied CV. The CV text and job text are limited before being sent to the model.
+The AI prompt asks the model to base candidate experience on the supplied CV. The application limits the amount of CV and job text sent to the model.
 
 ### `backend/app/models.py`
 
@@ -106,15 +97,15 @@ Defines the database entities:
 
 ### `backend/app/schemas.py`
 
-Defines and validates API request data, including job search input, draft edits, and approval details.
+Defines and validates API request data, including job search details, draft edits, and approval information.
 
 ### `backend/app/database.py`
 
-Creates the SQLAlchemy engine and database sessions. The `DATABASE_URL` environment variable configures the connection.
+Creates the SQLAlchemy database engine and sessions. The `DATABASE_URL` environment variable configures the database connection.
 
 ### `backend/app/email_service.py`
 
-Builds and sends an SMTP email. It attaches the stored CV PDF when the file exists. SMTP credentials are read from environment variables.
+Builds and sends an SMTP email. If the stored CV file exists, it attaches that PDF. SMTP settings are read from environment variables.
 
 ## API Routes
 
@@ -122,125 +113,122 @@ Builds and sends an SMTP email. It attaches the stored CV PDF when the file exis
 |---|---|---|
 | `POST` | `/api/candidates/upload-cv` | Upload a PDF CV and create a candidate |
 | `POST` | `/api/jobs/search-and-draft` | Search jobs, analyze matches, and create drafts |
-| `GET` | `/api/applications` | List applications and drafts |
+| `GET` | `/api/applications` | List application drafts and history |
 | `PUT` | `/api/applications/{app_id}` | Edit a pending draft |
 | `POST` | `/api/applications/{app_id}/approve` | Send an application after explicit approval |
 | `POST` | `/api/applications/{app_id}/reject` | Mark a draft as rejected |
 
+FastAPI’s interactive API documentation is available at `/docs` while the backend is running.
+
 ## Installation and Setup
 
-### Recommended: Docker Compose
+### Requirements
 
-Requirements:
+- Python 3.11
+- Node.js 20 and npm
+- PostgreSQL running locally
+- Ollama running locally, with the configured model available
+- SMTP credentials if you want to send application emails
 
-- Docker Desktop with Docker Compose.
-- Ollama installed and running on the host.
-- SMTP account credentials if sending emails.
+### Start the FastAPI Backend
 
-1. Copy `.env.example` to `.env` in the project root.
-2. Set `SMTP_USER` and `SMTP_PASSWORD` if you plan to send emails.
-3. Pull the default Ollama model:
-
-   ```bash
-   ollama pull qwen2.5:3b
-   ```
-
-4. Start the application from the project root:
-
-   ```bash
-   docker compose up --build
-   ```
-
-5. Open:
-
-   - Frontend: <http://localhost:3000>
-   - API: <http://localhost:8000>
-   - API documentation: <http://localhost:8000/docs>
-
-### Run the Backend Without Docker
-
-The backend Dockerfile uses Python 3.11.
-
-```bash
-cd backend
-python -m venv .venv
-```
-
-Windows PowerShell:
+Open PowerShell in the project folder and install the backend packages:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
+
+Set environment variables for your local services. Change the PostgreSQL username and password to match your local database:
+
+```powershell
+$env:DATABASE_URL = "postgresql://jobuser:jobpass@localhost:5432/jobfinder"
+$env:OLLAMA_BASE_URL = "http://localhost:11434"
+$env:OLLAMA_MODEL = "qwen2.5:3b"
+```
+
+Pull the default Ollama model if it is not already available:
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+Start the backend:
+
+```powershell
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Configure the database and Ollama environment variables first. PostgreSQL and Ollama must be running and reachable.
+### Start the React Frontend
 
-### Run the Frontend Without Docker
+Open a second PowerShell terminal in the project folder:
 
-```bash
+```powershell
 cd frontend
 npm install
 npm start
 ```
 
-The frontend development server starts at <http://localhost:3000> and calls the backend at `http://localhost:8000/api`.
+The frontend runs at <http://localhost:3000>. The backend runs at <http://localhost:8000>, and its interactive API documentation is at <http://localhost:8000/docs>.
 
-## Environment Variables
+### Email Configuration
 
-| Variable | Purpose | Default or example |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL connection string | Compose example: `postgresql://jobuser:jobpass@db:5432/jobfinder` |
-| `OLLAMA_BASE_URL` | Ollama server address | Compose example: `http://host.docker.internal:11434` |
-| `OLLAMA_MODEL` | Ollama model used for analysis | `qwen2.5:3b` |
-| `SMTP_HOST` | SMTP server | `smtp.gmail.com` |
-| `SMTP_PORT` | SMTP server port | `587` |
-| `SMTP_USER` | Sender email account | Set in `.env` |
-| `SMTP_PASSWORD` | SMTP/app password | Set in `.env` |
+To send application emails, set these variables in the PowerShell terminal used to start FastAPI:
 
-Keep `.env` private and do not commit real credentials.
+```powershell
+$env:SMTP_HOST = "smtp.gmail.com"
+$env:SMTP_PORT = "587"
+$env:SMTP_USER = "your_email@gmail.com"
+$env:SMTP_PASSWORD = "your_email_app_password"
+```
+
+Use an app password where the email provider requires one. Keep real credentials private and do not commit them to GitHub.
 
 ## Requirements Summary
 
-### Functional requirements
+### Functional Requirements
 
-- Accept candidate name, email, and PDF CV.
+- Accept a candidate’s name, email, and PDF CV.
 - Extract CV text and save the candidate profile.
-- Search jobs by title and location.
-- Analyze job postings against CV text.
+- Search job postings by title and location.
+- Analyze job postings against the candidate’s CV.
 - Create and store application email drafts.
-- Display match details and the original posting link.
-- Allow editing of pending draft recipient, subject, and body.
-- Require explicit human approval before sending.
-- Support rejecting drafts and viewing application history.
+- Display match details and links to original postings.
+- Allow edits to pending draft recipients, subjects, and bodies.
+- Require explicit approval before sending.
+- Allow candidates to reject drafts and view application history.
 
-### Non-functional requirements and current constraints
+### Non-Functional Requirements and Constraints
 
 - Job discovery requires an internet connection.
-- AI analysis requires a reachable Ollama service and available model.
-- Email delivery requires valid SMTP configuration.
-- Candidate data and CV files contain personal information and should be protected.
+- AI analysis requires Ollama to be running and the selected model to be available.
+- Email sending requires valid SMTP configuration.
+- CV files and extracted text contain personal information and should be protected.
 - The current application does not provide login or user-level access control.
-- The current API allows all CORS origins and should be restricted before public deployment.
+- The current API allows all CORS origins; restrict this before public deployment.
 - The current upload flow does not enforce a file size limit or comprehensive file validation.
 
 ## Known Limitations
 
-- Only PDF CV uploads are supported.
-- The skills field is collected by the interface but is not currently used by the backend search query or AI prompt.
+- The current interface supports PDF CV uploads only.
+- The skills field is collected but is not used by the current backend search query or AI prompt.
 - Search results depend on DuckDuckGo and may be stale or incomplete.
-- When a recruiter email is unavailable, the AI output may contain a placeholder address. Verify or replace it before sending.
+- If no recruiter email is found, the generated output may contain a placeholder address. Verify or replace it before sending.
 - User authentication, CV deletion, and data retention controls are not implemented.
-- Job/application deduplication and advanced search filters are not implemented.
+- Advanced search filters and duplicate-application prevention are not implemented.
 
 ## Human Review and Email Safety
 
-Generated scores and email drafts are suggestions. Candidates should verify the job posting, recruiter address, and email content before sending. The API requires `explicit_human_approval: true` before the approval route attempts to send email.
+Match scores and email drafts are AI-generated suggestions. Candidates should verify the job posting, recruiter address, and message content before sending. The approval API requires `explicit_human_approval: true` before it attempts to send an email.
 
 ## Data Storage
 
 - PostgreSQL stores candidate, job, and application records.
-- Docker Compose stores PostgreSQL data in the `pgdata` named volume.
-- Uploaded CV files are kept in `backend/uploaded_cvs` and mounted into the backend container.
+- Uploaded CV files are stored under `backend/uploaded_cvs`.
+- The database and CV files contain personal information and should be treated as private.
 
-Treat both CV files and extracted CV text as private personal information.
+## Docker
+
+A `docker-compose.yml` file is included for users who prefer running the services with Docker. The setup instructions above describe running the frontend and FastAPI backend directly.
