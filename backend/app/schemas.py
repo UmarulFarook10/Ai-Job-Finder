@@ -4,15 +4,14 @@ from typing import Optional
 
 class JobSearchRequest(BaseModel):
     candidate_id: int
-    job_title: str
-    skills: str
-    location: str
+    location: Optional[str] = None
 
 
 class ApplicationEditRequest(BaseModel):
     recipient_email: EmailStr
     email_subject: str
     email_body: str
+    cover_letter: Optional[str] = ""
 
 
 class ApproveRequest(BaseModel):
@@ -20,3 +19,4 @@ class ApproveRequest(BaseModel):
     recipient_email: Optional[EmailStr] = None
     email_subject: Optional[str] = None
     email_body: Optional[str] = None
+    cover_letter: Optional[str] = None

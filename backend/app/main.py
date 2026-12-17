@@ -9,7 +9,11 @@ from pypdf import PdfReader
 from .database import Base, engine, get_db
 from .models import Candidate, Job, Application
 from .schemas import JobSearchRequest, ApplicationEditRequest, ApproveRequest
-from .ai_pipeline import search_recent_jobs, analyze_and_draft_application
+from .ai_pipeline import (
+    extract_profile_from_cv,
+    search_recent_jobs,
+    analyze_and_draft_application,
+)
 from .email_service import send_application_email_with_cv
 
 Base.metadata.create_all(bind=engine)
@@ -30,8 +34,7 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 @app.post("/api/candidates/upload-cv")
 def upload_cv(
-    full_name: str = Form(...),
-    email: str = Form(...),
+    location: str = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -42,16 +45,28 @@ def upload_cv(
     reader = PdfReader(file_path)
     cv_text = "\n".join(page.extract_text() or "" for page in reader.pages)
 
+    profile = extract_profile_from_cv(cv_text)
+
     candidate = Candidate(
-        full_name=full_name,
-        email=email,
+        full_name=profile.full_name,
+        email=profile.email,
+        location=location,
+        target_job_title=profile.target_job_title,
+        skills=profile.skills,
         cv_text=cv_text,
         cv_file_path=file_path,
     )
     db.add(candidate)
     db.commit()
     db.refresh(candidate)
-    return {"candidate_id": candidate.id, "full_name": candidate.full_name}
+    return {
+        "candidate_id": candidate.id,
+        "full_name": candidate.full_name,
+        "email": candidate.email,
+        "location": candidate.location,
+        "target_job_title": candidate.target_job_title,
+        "skills": candidate.skills,
+    }
 
 
 @app.post("/api/jobs/search-and-draft")
@@ -60,7 +75,12 @@ def search_and_draft(payload: JobSearchRequest, db: Session = Depends(get_db)):
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
 
-    raw_jobs = search_recent_jobs(payload.job_title, payload.skills, payload.location)
+    search_location = payload.location or candidate.location
+    raw_jobs = search_recent_jobs(
+        candidate.target_job_title,
+        candidate.skills,
+        search_location,
+    )
     created_apps = []
 
     for item in raw_jobs:
@@ -72,16 +92,16 @@ def search_and_draft(payload: JobSearchRequest, db: Session = Depends(get_db)):
         analysis = analyze_and_draft_application(
             candidate_name=candidate.full_name,
             cv_text=candidate.cv_text,
-            job_title=item.get("title", payload.job_title),
+            job_title=item.get("title", candidate.target_job_title),
             job_content=item.get("content", ""),
             job_url=url,
         )
 
         if not job:
             job = Job(
-                title=item.get("title", payload.job_title),
+                title=item.get("title", candidate.target_job_title),
                 company=analysis.company_name,
-                location=payload.location,
+                location=search_location,
                 url=url,
                 description=item.get("content", ""),
                 recruiter_email=analysis.recruiter_email,
@@ -98,6 +118,7 @@ def search_and_draft(payload: JobSearchRequest, db: Session = Depends(get_db)):
             recipient_email=analysis.recruiter_email,
             email_subject=analysis.email_subject,
             email_body=analysis.email_body,
+            cover_letter=analysis.cover_letter,
             status="PENDING_APPROVAL",
         )
         db.add(application)
@@ -120,6 +141,7 @@ def list_applications(db: Session = Depends(get_db)):
             "recipient_email": a.recipient_email,
             "email_subject": a.email_subject,
             "email_body": a.email_body,
+            "cover_letter": a.cover_letter,
             "sent_at": a.sent_at,
             "job": {
                 "title": a.job.title,
@@ -145,6 +167,8 @@ def update_draft(
     application.recipient_email = payload.recipient_email
     application.email_subject = payload.email_subject
     application.email_body = payload.email_body
+    if payload.cover_letter is not None:
+        application.cover_letter = payload.cover_letter
     db.commit()
     return {"message": "Draft updated"}
 
@@ -171,6 +195,8 @@ def approve_and_send(
         application.email_subject = payload.email_subject
     if payload.email_body:
         application.email_body = payload.email_body
+    if payload.cover_letter is not None:
+        application.cover_letter = payload.cover_letter
 
     try:
         send_application_email_with_cv(
@@ -178,12 +204,16 @@ def approve_and_send(
             subject=application.email_subject,
             body=application.email_body,
             cv_file_path=application.candidate.cv_file_path,
+            cover_letter=application.cover_letter,
         )
         application.status = "SENT"
         application.approved_at = datetime.utcnow()
         application.sent_at = datetime.utcnow()
         db.commit()
-        return {"status": "SENT", "message": "Email approved and sent with CV attached."}
+        return {
+            "status": "SENT",
+            "message": "Email approved and sent with CV and cover letter attached.",
+        }
     except Exception as e:
         application.status = "FAILED"
         db.commit()

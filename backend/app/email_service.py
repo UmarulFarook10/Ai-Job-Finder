@@ -6,7 +6,11 @@ from email.mime.application import MIMEApplication
 
 
 def send_application_email_with_cv(
-    to_email: str, subject: str, body: str, cv_file_path: str
+    to_email: str,
+    subject: str,
+    body: str,
+    cv_file_path: str,
+    cover_letter: str = "",
 ) -> str:
     smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
@@ -31,6 +35,15 @@ def send_application_email_with_cv(
                 filename=os.path.basename(cv_file_path),
             )
             message.attach(pdf_part)
+
+    if cover_letter and cover_letter.strip():
+        cl_part = MIMEText(cover_letter.strip(), "plain", "utf-8")
+        cl_part.add_header(
+            "Content-Disposition",
+            "attachment",
+            filename="cover_letter.txt",
+        )
+        message.attach(cl_part)
 
     with smtplib.SMTP(smtp_host, smtp_port) as server:
         server.starttls()

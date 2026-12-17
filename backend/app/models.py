@@ -10,6 +10,9 @@ class Candidate(Base):
     id = Column(Integer, primary_key=True, index=True)
     full_name = Column(String(150), nullable=False)
     email = Column(String(150), nullable=False)
+    location = Column(String(150), nullable=False)
+    target_job_title = Column(String(200), nullable=False)
+    skills = Column(Text, nullable=False)
     cv_text = Column(Text, nullable=False)
     cv_file_path = Column(String(300), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -45,6 +48,7 @@ class Application(Base):
     recipient_email = Column(String(150), nullable=False)
     email_subject = Column(String(300), nullable=False)
     email_body = Column(Text, nullable=False)
+    cover_letter = Column(Text, nullable=False, default="")
 
     status = Column(String(50), default="PENDING_APPROVAL", nullable=False)
     approved_at = Column(DateTime, nullable=True)
