@@ -2,17 +2,17 @@
 
 ## Abstract
 
-The AI Job Finder helps a candidate discover job postings, compare them with a PDF CV, and prepare personalized application emails. Candidates can review and edit each draft before explicitly approving it for email delivery.
+The AI Job Finder helps a candidate discover job postings, compare them with a PDF CV, and prepare job-description-tailored cover letters and personalized application emails. Candidates can filter, search, edit, copy, or reject each draft before explicitly approving it for email delivery.
 
-The application has a React frontend, a FastAPI backend, a PostgreSQL database, DuckDuckGo job search, an Ollama language model, and SMTP email delivery.
+The application has a React frontend, a FastAPI backend, a PostgreSQL database, DuckDuckGo job search (`ddgs`), an Ollama language model (`qwen2.5:3b`), and SMTP email delivery.
 
 ## Project Objectives
 
-- Let candidates upload a PDF CV and create a profile.
-- Search for job postings using a job title and location.
-- Compare available job details with the candidate’s CV.
-- Generate a match score, explanation, and tailored application email.
-- Let candidates review, edit, approve, or reject email drafts.
+- Let candidates upload a PDF CV and extract a candidate profile (`full_name`, `email`, `target_job_title`, `skills`).
+- Search for job postings using job title, skills, and location.
+- Compare available job details with the candidate’s CV and skills.
+- Generate a match score, match reasoning, a job-description-tailored cover letter, and a tailored application email.
+- Let candidates search, filter, review, edit, copy, approve, or reject drafts.
 - Require explicit human approval before sending an application email.
 
 ## Technologies Used
@@ -23,7 +23,7 @@ The application has a React frontend, a FastAPI backend, a PostgreSQL database, 
 | Backend API | FastAPI, Uvicorn, Pydantic |
 | Database | PostgreSQL, SQLAlchemy |
 | Job search | DuckDuckGo through `ddgs` |
-| AI orchestration | LangChain |
+| AI orchestration | LangChain (`langchain-core`, `langchain-ollama`) |
 | Language model | Ollama; defaults to `qwen2.5:3b` |
 | PDF processing | `pypdf` |
 | Email delivery | SMTP |
@@ -58,22 +58,22 @@ Ai-Job-Finder/
 
 ## How the Project Works
 
-1. The candidate enters their name and email and uploads a PDF CV.
-2. The backend saves the PDF, extracts its text, and stores the candidate record in PostgreSQL.
-3. The candidate enters a job title, skills, and location.
-4. The backend searches DuckDuckGo and skips results without a usable URL.
-5. The AI pipeline compares the CV with each job title and the available posting text.
-6. The AI generates a match score, explanation, recruiter details, email subject, and email body.
+1. The candidate enters their preferred location and uploads a PDF CV.
+2. The backend saves the PDF, extracts its text, uses the LLM to extract profile details (`full_name`, `email`, `target_job_title`, `skills`), and stores the candidate record in PostgreSQL.
+3. The candidate or workflow searches matching jobs using job title, skills, and location.
+4. The backend searches DuckDuckGo (`DDGS`) and skips results without a usable URL.
+5. The AI pipeline compares the CV and core skills with each job title, URL, and job posting description/snippet.
+6. The AI generates a match score, match reasoning, recruiter email, email subject, email body, and a 3–4 paragraph cover letter grounded in the CV and tailored to the job description.
 7. The backend stores each application draft with `PENDING_APPROVAL` status.
-8. The candidate reviews the posting, match information, and draft in the React interface.
-9. The candidate can edit the email, approve and send it, or reject the draft.
-10. An approved email is sent through SMTP with the candidate’s CV attached. The application records the send outcome.
+8. The candidate reviews the posting, match analysis, cover letter, and email draft in the React interface, with status tabs, search filtering, and clipboard copy support.
+9. The candidate can edit the email or cover letter, approve and send the application, or reject the draft.
+10. An approved email is sent through SMTP with the candidate’s CV (and cover letter) attached. The application records the send outcome.
 
 ## Main Modules
 
 ### `frontend/src/App.jsx`
 
-Implements the browser interface. It handles CV upload, job search, application history display, editing draft fields, approval confirmation, and draft rejection.
+Implements the browser interface. It handles PDF CV upload and location input, candidate profile display, summary counters, status and text filtering, editing draft fields (`recipient_email`, `email_subject`, `email_body`, `cover_letter`), clipboard copy actions, approval confirmation, draft rejection, and safe error banners when the backend is offline or returns an error.
 
 The frontend calls the backend at `http://localhost:8000/api`.
 
@@ -83,21 +83,21 @@ Defines the FastAPI application and its API routes. It receives CV uploads, star
 
 ### `backend/app/ai_pipeline.py`
 
-Searches for job postings and uses LangChain with Ollama to analyze candidate/job fit and draft application emails. The default model name is `qwen2.5:3b`.
+Extracts structured candidate profiles from CV text, searches for job postings via DuckDuckGo (`DDGS`), and uses LangChain with Ollama (`qwen2.5:3b` by default) to analyze candidate/job fit, draft application emails, and generate cover letters tailored to the job description.
 
-The AI prompt asks the model to base candidate experience on the supplied CV. The application limits the amount of CV and job text sent to the model.
+The AI prompt instructs the model to ground candidate skills and experience in the supplied CV and tailor the cover letter to the job description while limiting the amount of CV and job text sent to the model.
 
 ### `backend/app/models.py`
 
 Defines the database entities:
 
-- **Candidate:** name, email, extracted CV text, stored CV path, and creation time.
+- **Candidate:** name, email, target job title, skills, extracted CV text, stored CV path, and creation time.
 - **Job:** title, company, location, URL, description, recruiter email, and creation time.
-- **Application:** candidate/job references, match score and explanation, email details, status, and timestamps.
+- **Application:** candidate/job references, match score and explanation, email details, cover letter, status, and timestamps.
 
 ### `backend/app/schemas.py`
 
-Defines and validates API request data, including job search details, draft edits, and approval information.
+Defines and validates API request and response data, including candidate profile fields, job search details, draft edits, and approval information.
 
 ### `backend/app/database.py`
 
@@ -105,7 +105,7 @@ Creates the SQLAlchemy database engine and sessions. The `DATABASE_URL` environm
 
 ### `backend/app/email_service.py`
 
-Builds and sends an SMTP email. If the stored CV file exists, it attaches that PDF. SMTP settings are read from environment variables.
+Builds and sends an SMTP email. If the stored CV file exists, it attaches that PDF (along with cover letter content as configured). SMTP settings are read from environment variables.
 
 ## API Routes
 
@@ -120,14 +120,14 @@ Builds and sends an SMTP email. If the stored CV file exists, it attaches that P
 
 FastAPI’s interactive API documentation is available at `/docs` while the backend is running.
 
-## Installation and Setup
+## Installation and Setup (How to Run for Demo & Presentation)
 
 ### Requirements
 
 - Python 3.11
 - Node.js 20 and npm
 - PostgreSQL running locally
-- Ollama running locally, with the configured model available
+- Ollama running locally, with the configured model (`qwen2.5:3b`) available
 - SMTP credentials if you want to send application emails
 
 ### Start the FastAPI Backend
@@ -158,7 +158,7 @@ ollama pull qwen2.5:3b
 Start the backend:
 
 ```powershell
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 ### Start the React Frontend
@@ -190,13 +190,13 @@ Use an app password where the email provider requires one. Keep real credentials
 
 ### Functional Requirements
 
-- Accept a candidate’s name, email, and PDF CV.
+- Accept a PDF CV and extract candidate profile details (`full_name`, `email`, `target_job_title`, `skills`) and preferred location.
 - Extract CV text and save the candidate profile.
-- Search job postings by title and location.
-- Analyze job postings against the candidate’s CV.
-- Create and store application email drafts.
-- Display match details and links to original postings.
-- Allow edits to pending draft recipients, subjects, and bodies.
+- Search job postings by job title, skills, and location.
+- Analyze job postings against the candidate’s CV and skills.
+- Create and store application email and cover letter drafts.
+- Display match details, cover letter, email fields, and links to original postings.
+- Allow search/status filtering, clipboard copying, and edits to pending draft recipients, subjects, bodies, and cover letters.
 - Require explicit approval before sending.
 - Allow candidates to reject drafts and view application history.
 
@@ -213,7 +213,6 @@ Use an app password where the email provider requires one. Keep real credentials
 ## Known Limitations
 
 - The current interface supports PDF CV uploads only.
-- The skills field is collected but is not used by the current backend search query or AI prompt.
 - Search results depend on DuckDuckGo and may be stale or incomplete.
 - If no recruiter email is found, the generated output may contain a placeholder address. Verify or replace it before sending.
 - User authentication, CV deletion, and data retention controls are not implemented.
@@ -221,7 +220,7 @@ Use an app password where the email provider requires one. Keep real credentials
 
 ## Human Review and Email Safety
 
-Match scores and email drafts are AI-generated suggestions. Candidates should verify the job posting, recruiter address, and message content before sending. The approval API requires `explicit_human_approval: true` before it attempts to send an email.
+Match scores, cover letters, and email drafts are AI-generated suggestions. Candidates should verify the job posting, recruiter address, and message content before sending. The approval API requires `explicit_human_approval: true` before it attempts to send an email.
 
 ## Data Storage
 
@@ -232,3 +231,7 @@ Match scores and email drafts are AI-generated suggestions. Candidates should ve
 ## Docker
 
 A `docker-compose.yml` file is included for users who prefer running the services with Docker. The setup instructions above describe running the frontend and FastAPI backend directly.
+
+```powershell
+docker compose up --build
+```

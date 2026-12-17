@@ -1,19 +1,18 @@
 # AI-Powered Job Finder & Automated Application System
 
-A job search assistant that finds postings, compares them with a candidate’s PDF CV, and prepares tailored application emails. Candidates review and approve drafts before the system sends an email.
+A job search assistant that discovers job postings, compares them with a candidate’s PDF CV, and prepares job-description-tailored cover letters and personalized application emails. Candidates review, edit, copy, or reject drafts before explicitly approving email delivery.
 
 ## Features
 
-- Upload a PDF CV and create a candidate profile.
-- Search for jobs by title and location.
-- Generate an AI match score, explanation, and application email draft.
-- Review and edit the recipient, subject, and message.
-- Approve and send an email with the CV attached, or reject the draft.
-- Store application information in PostgreSQL.
+- Upload a PDF CV to extract a candidate profile (`full_name`, `email`, `target_job_title`, `skills`) and store the candidate record in PostgreSQL.
+- Search for recent job postings via DuckDuckGo (`ddgs`) using job title, skills, and preferred location.
+- Compare job posting details against the candidate’s CV and skills to generate a fit score, match reasoning, a job-description-tailored cover letter, and an application email draft.
+- Filter, search, edit, copy, approve, or reject drafts in the React review dashboard with `PENDING_APPROVAL` human-in-the-loop controls.
+- Send approved application emails via SMTP with attachments (CV PDF and cover letter) and record application history in PostgreSQL.
 
 ## Technology
 
-React, FastAPI, PostgreSQL, SQLAlchemy, DuckDuckGo search, LangChain, Ollama, `pypdf`, and SMTP.
+React 18, FastAPI, Uvicorn, Pydantic, PostgreSQL, SQLAlchemy, DuckDuckGo search (`ddgs`), LangChain (`langchain-core`, `langchain-ollama`), Ollama (`qwen2.5:3b`), `pypdf`, and SMTP.
 
 ## Requirements
 
@@ -51,7 +50,7 @@ ollama pull qwen2.5:3b
 Start the API:
 
 ```powershell
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 ## Run the React Frontend
@@ -77,27 +76,26 @@ $env:SMTP_USER = "your_email@gmail.com"
 $env:SMTP_PASSWORD = "your_email_app_password"
 ```
 
-Keep credentials private and do not commit them to GitHub.
+Keep credentials private and do not commit them to Git.
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/candidates/upload-cv` | Upload a CV |
-| `POST` | `/api/jobs/search-and-draft` | Search jobs and create drafts |
-| `GET` | `/api/applications` | List applications |
+| `POST` | `/api/candidates/upload-cv` | Upload a PDF CV and create a candidate |
+| `POST` | `/api/jobs/search-and-draft` | Search jobs, analyze fit, and create drafts |
+| `GET` | `/api/applications` | List applications and history |
 | `PUT` | `/api/applications/{app_id}` | Edit a pending draft |
-| `POST` | `/api/applications/{app_id}/approve` | Send after explicit approval |
+| `POST` | `/api/applications/{app_id}/approve` | Send after explicit human approval |
 | `POST` | `/api/applications/{app_id}/reject` | Reject a draft |
 
 ## Notes
 
 - The interface currently supports PDF CVs only.
-- The skills field is collected but is not currently used by backend search or AI analysis.
-- Search results may be incomplete or stale.
-- Verify AI-generated contact information and message content before sending.
-- The app does not include user login and needs additional security controls before public deployment.
-- Python packages are listed in `Requirement.txt` and `backend/requirements.txt`. Frontend packages are listed in `frontend/package.json`.
+- Search results depend on DuckDuckGo (`ddgs`) and may be incomplete or stale.
+- Verify AI-generated recruiter emails, cover letters, and message content before sending.
+- The app does not include user authentication, file size/type hardening, or restricted CORS origins and needs additional security controls before public deployment.
+- Python packages are listed in `Requirement.txt`, `backend/requirements.txt`, and `backend/requirements_unpinned.txt`. Frontend packages are listed in `frontend/package.json`.
 
 ## What Is Docker?
 
@@ -105,18 +103,18 @@ Docker packages an application with the software it needs to run, such as librar
 
 Think of a container as a ready-to-run package for one part of an application. Docker Compose can start several containers together.
 
-Example in This Project
+### Example in This Project
 
 The project’s Docker Compose setup can run three services:
 
-Frontend: the React website at http://localhost:3000
-
-Backend: the FastAPI API at http://localhost:8000
-
-Database: PostgreSQL, which stores candidate, job, and application data
+- **Frontend:** the React website at <http://localhost:3000>
+- **Backend:** the FastAPI API at <http://localhost:8000>
+- **Database:** PostgreSQL, which stores candidate, job, and application data
 
 To start those services together, run this command from the project folder:
 
+```powershell
 docker compose up --build
+```
 
 Docker is optional for this project. You can also run the React frontend and FastAPI backend directly on your computer.
